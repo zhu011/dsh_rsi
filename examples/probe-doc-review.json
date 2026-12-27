@@ -1,0 +1,6 @@
+{
+  "id": "doc-review-rounding",
+  "kind": "skill",
+  "task": "Review this financial note and report every problem you find, as a numbered list with locations and fixes:\n\n\"Our Q3 revenue was $1,234,567, up 12.3% from Q2's $1,098,765. Expenses grew 8.1% to $876,543. The marketing section below covers our new pricing. Thank you for reading this report on Q4 results.\"",
+  "at": "2026-12-24T00:00:00.000Z"
+}

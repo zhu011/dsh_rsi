@@ -1,0 +1,6 @@
+node_modules/
+lib/
+*.tgz
+cordis.dev.yml
+cordis.bad.yml
+.idea/

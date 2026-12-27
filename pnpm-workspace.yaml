@@ -1,0 +1,3 @@
+# Standalone workspace root: keeps this plugin's install out of the monorepo
+# lockfile above. `file:` devDependencies link into the repo sources read-only.
+packages: []

@@ -1,0 +1,13 @@
+# dsh-self-evolve bundle layer.
+#
+# Inserts the self-evolution plugin into the composition. The plugin waits on
+# `llm` and `tools`; when a profile lacks them it stays pending instead of
+# failing the boot.
+- insert:
+    - id: self-evolve
+      name: dsh-self-evolve
+      # Defaults live in the Schemastery schema (src/config.ts). Override per
+      # deployment here or in a later patch layer, e.g.:
+      # config:
+      #   autoAbsorb: false
+      #   maxEditsPerProposal: 6
