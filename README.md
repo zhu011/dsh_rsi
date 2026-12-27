@@ -12,7 +12,7 @@ DSH 自进化插件：让 DeepSeek Harness 的 **skill、tool（声明式）、a
 
 | 参考 | 吸收的设计 |
 |---|---|
-| Harness²（本机 `D:\Project\RSI`） | 可编辑表面（omit-is-inherited 编辑契约）、INV/DOM 双维度提案、共享基线证据、匿名 A/B 选择、经验库（cue/lesson/evidence/confidence）、失败回退保基线 |
+| Harness²（Google，[arXiv:2610.14224](https://arxiv.org/abs/2610.14224)） | 可编辑表面（omit-is-inherited 编辑契约）、INV/DOM 双维度提案、共享基线证据、匿名 A/B 选择、经验库（cue/lesson/evidence/confidence）、失败回退保基线 |
 | RSIComposer | Controller（本插件服务）↔ Lab（探针环境）拆分、回执（receipts）支持审计与续跑、预算强制 |
 | RRSI | 编辑预算退火（连续无采纳则收缩）、critic（泄露批评器）、pruner（最小编辑量） |
 | RSIHub | guardrail 与 evaluate 在可变表面之外——候选永远改不了判定器、探针集和校验器 |
@@ -70,24 +70,23 @@ peer 依赖（`@deepseek-ai/cordis`、`schemastery`、`dsh-tools`、`dsh-llm`）
 ### 文件类对象：AGENTS.md / 长期记忆
 
 ```yaml
-- insert:
-    - id: self-evolve
-      name: 'D:/DSH/deepseek-harness/dsh-self-evolve/src/index.ts'
-      config:
-        assets: [skill, tool, agent, prompt, memory, project-rules]
-        customAssets:
-          - id: memory                     # 进化种类名（进 assets 列表即启用）
-            label: 长期记忆
-            file: memory.md                # 版本化副本位置（managedDir 内）
-            liveFile: '~/.dsh/memory.md'   # 真实生效位置（吸收时写入）
-            runtime: systemPrompt          # file=仅写盘；systemPrompt=另热挂提示词段
-            probe: behavioral              # behavioral | agentLoop（全局链文件可走真实 agent）
-          - id: project-rules
-            label: 项目规则
-            file: AGENTS.md
-            liveFile: 'D:/Project/RSI/AGENTS.md'   # 项目级 AGENTS.md（agent-instructions 每步投影刷新）
-            runtime: file
-            probe: behavioral
+# profile 的 cordis.patch.yml（顶层行按 id 覆盖已安装的插件行）
+- id: self-evolve
+  config:
+    assets: [skill, tool, agent, prompt, memory, project-rules]
+    customAssets:
+      - id: memory                     # 进化种类名（进 assets 列表即启用）
+        label: 长期记忆
+        file: memory.md                # 版本化副本位置（managedDir 内）
+        liveFile: '~/.dsh/memory.md'   # 真实生效位置（吸收时写入）
+        runtime: systemPrompt          # file=仅写盘；systemPrompt=另热挂提示词段
+        probe: behavioral              # behavioral | agentLoop（全局链文件可走真实 agent）
+      - id: project-rules
+        label: 项目规则
+        file: AGENTS.md
+        liveFile: '~/projects/my-project/AGENTS.md'   # 项目级 AGENTS.md（agent-instructions 每步投影刷新）
+        runtime: file
+        probe: behavioral
 ```
 
 规则：提案只许编辑该资产声明的**一个文件**；吸收只写声明的 liveFile（绝不递归/目录操作）；回滚恢复或删除该文件；`runtime: systemPrompt` 时内容另热挂为 `self-evolve:file:<id>` 提示词段（会话内立即生效）。
@@ -177,21 +176,17 @@ config:
 
 种子示例在 `examples/`：一个可进化的 `doc-review` skill 和一条配套探针用例。
 
-1. 把示例 skill 放进可进化目录并启动（方式 A）：
+1. 把示例 skill 放进可进化目录（插件已按 INSTALL.md 装好并启动）：
    ```sh
    cp -r examples/skill-doc-review ~/.dsh/skills/
-   pnpm dsh web --patch ./dsh-self-evolve/cordis.dev.yml   # 仓库根执行
+   cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/
    ```
-2. 在会话里让 agent 添加探针用例（或手动 `cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/`）：
-   ```
-   用 evolve_add_probe 添加探针：kind=skill，task 是 examples/probe-doc-review.json 里的 task。
-   ```
-3. 跑一轮进化（先干跑看提案）：
+2. 在会话里对 agent 说（先干跑看提案）：
    ```
    用 evolve_propose 对 doc-review 干跑一轮，goal：让审查更严格地发现数字矛盾与章节缺失。
    满意后，用 evolve_epoch 正式执行；再用 evolve_status 查看版本、回执与经验库。
    ```
-4. 回滚演练：`evolve_rollback` 回到 epoch 之前的快照，skill 恢复原状。
+3. 回滚演练：`evolve_rollback` 回到 epoch 之前的快照，skill 恢复原状。
 
 ## 模型侧工具
 

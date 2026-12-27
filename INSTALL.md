@@ -54,7 +54,7 @@ Web UI：设置区出现 **Self Evolution** 面板（版本时间线 / 回执链
 - id: self-evolve
   config:
     assets: [skill, tool, agent, prompt]          # 启用的进化种类
-    skillDirs: ['C:/Users/you/.dsh/skills']       # 技能目录（不设则用 managedDir/skills）
+    skillDirs: ['~/.dsh/skills']                  # 技能目录（不设则用 managedDir/skills）
     autoEvolve:
       enabled: true
       errorThreshold: 3
