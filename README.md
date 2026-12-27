@@ -131,12 +131,12 @@ config:
 |---|---|---|
 | `stateDir` | `~/.dsh/self-evolve` | 回执/版本/快照/经验库/探针集根目录 |
 | `managedDir` | `<stateDir>/assets` | 插件拥有的资产副本根 |
-| `skillDirs` | `[]` → `<managedDir>/skills` | 可进化技能目录；建议指向 `~/.dsh/skills`（filesystem provider 原生发现，watch 自动刷新） |
+| `skillDirs` | `[]` → `<managedDir>/skills` | 可进化技能目录；建议指向 `~/.dsh/skills`（filesystem provider 原生发现，watch 自动刷新）。发现按**目录名**匹配（目录名 = 技能名 = SKILL.md 的 frontmatter `name`） |
 | `assets` | 内置四种 | 启用的进化种类（`string[]`，可含 customAssets id） |
 | `customAssets` | `[]` | 文件类进化对象声明（见上节） |
 | `presetFiles` | `[]` | 用户预设文件进化对象（见上节） |
 | `presetRowAllowlist` | `['@deepseek-ai/dsh-persona']` | 模式/preset 行的包名白名单 |
-| `proposer/judge/probeProvider+Model` | `''`→`deepseek`/`deepseek-chat` | 提案/判定/探针三角色的模型路由 |
+| `proposer/judge/probeProvider+Model` | `''` → `agent-default-model` → epoch 报错 | 提案/判定/探针三角色的模型路由。全空时回退宿主 `agent-default-model`（如 `deepseek-official`/`deepseek-v4-pro`）；两者皆无则 epoch 直接报可行动的错（不会等到 LLM 调用失败） |
 | `maxEditsPerProposal` | 6 | RRSI 编辑预算（无采纳连续退火，下限 1） |
 | `maxCandidates` | 2 | 每目标每维度候选数（INV + DOM） |
 | `minEditChars` | 20 | 修剪器下限 |
@@ -178,7 +178,7 @@ config:
 
 1. 把示例 skill 放进可进化目录（插件已按 INSTALL.md 装好并启动）：
    ```sh
-   cp -r examples/skill-doc-review ~/.dsh/skills/
+   cp -r examples/doc-review ~/.dsh/skills/
    cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/
    ```
 2. 在会话里对 agent 说（先干跑看提案）：

@@ -4,7 +4,7 @@ import { Absorber } from './absorb'
 import { AutoEvolver } from './auto'
 import { EvolutionLoop, type EpochRequest, type EpochResult, type LoopDeps } from './loop'
 import { KindRegistry } from './kinds'
-import { LlmClient } from './llm-client'
+import { LlmClient, resolveLlmRoute } from './llm-client'
 import type { ProbeEnv } from './probe'
 import type { AutoState, ProbeCase } from './store'
 import { Store } from './store'
@@ -44,11 +44,16 @@ export interface AutoEvolvePolicy {
   maxEpochsPerDay: number
 }
 
+/** Monotonic suffix for probe session ids (see buildAgentLoopEnv). */
+let probeSessionSeq = 0
+
 /** Structural view of the subagent runtime used by agent-loop probes. */
 interface SubagentsRuntime {
   startActivation(input: {
     provider: string
     label: string
+    /** Reserved child session id (local backends); unique ids keep repeated probe runs from colliding with persisted sessions. */
+    childId?: string
     request: {
       prompt: { type: 'text'; text: string }[]
       parent: unknown
@@ -127,6 +132,7 @@ export class SelfEvolveService extends Service {
       if (evt.type === 'note') ctx.emit('self-evolve/note', evt.detail)
     }
     const deps: LoopDeps = {
+      ctx,
       store: this.store,
       config: this.config,
       absorber: this.absorber,
@@ -256,9 +262,13 @@ export class SelfEvolveService extends Service {
     const client = this.client
     return {
       runBehavioral: async (task: string, assetContent: string, signal?: AbortSignal) => {
+        const route = resolveLlmRoute(this.ctx, [
+          { provider: config.probeProvider, model: config.probeModel },
+          { provider: config.proposerProvider, model: config.proposerModel },
+        ])
         const reply = await client.chat({
-          provider: config.probeProvider || config.proposerProvider,
-          model: config.probeModel || config.proposerModel,
+          provider: route.provider,
+          model: route.model,
           system: `You are completing a task. Follow the asset instructions when present.\n\n${assetContent.slice(0, 16_000)}`,
           messages: [{ role: 'user', text: task }],
           maxTokens: 4096,
@@ -347,6 +357,12 @@ export class SelfEvolveService extends Service {
           const activation = await subagents.startActivation({
             provider: cfg.provider,
             label: `evolve-probe:${kind}:${name}`,
+            // Unique reserved child id: auto-minted ids ("session-N") collide
+            // with persisted sessions from earlier probe runs and the whole
+            // probe fails with SessionAlreadyExistsError. Local backends only.
+            ...(cfg.provider === 'spawn'
+              ? { childId: `evolve-probe-${kind}-${name}-${Date.now().toString(36)}-${(probeSessionSeq += 1).toString(36)}` }
+              : {}),
             request: {
               prompt: [
                 {
@@ -457,7 +473,9 @@ export class SelfEvolveService extends Service {
     if (!agents || !sessions) {
       throw new Error('agents/sessions services unavailable for agent-loop probe')
     }
-    const session = sessions.create()
+    // Unique explicit id: auto-minted ids collide with persisted sessions
+    // from earlier boots (SessionAlreadyExistsError), failing every probe.
+    const session = sessions.create(`evolve-probe-parent-${Date.now().toString(36)}`)
     const handle = await agents.create({ sessionId: session.id })
     this.probeParent = { agent: handle.agent }
     this.ctx.effect(() => () => void handle.dispose())

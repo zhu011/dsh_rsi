@@ -15,6 +15,7 @@ import {
   validateToolJson,
 } from '../src/surface'
 import { parseProposal } from '../src/propose'
+import { resolveLlmRoute } from '../src/llm-client'
 import { parseVerdict } from '../src/select'
 import { Store } from '../src/store'
 import { toolDefinitionFromRaw } from '../src/tool-factory'
@@ -26,6 +27,7 @@ import { FileAdapter } from '../src/kinds/file'
 import { PresetFileAdapter } from '../src/kinds/preset-file'
 import { KindRegistry } from '../src/kinds'
 import type { Config } from '../src/config'
+import type { Context } from '@deepseek-ai/cordis'
 
 const fakeConfig = { presetRowAllowlist: ['@deepseek-ai/dsh-persona'] } as unknown as Config
 const skillAdapter = new SkillAdapter(null as never, fakeConfig)
@@ -515,6 +517,31 @@ async function main(): Promise<void> {
       fakeTools as never,
     ) as { execute: (args: Record<string, unknown>) => Promise<unknown> }
     await assert.rejects(() => def.execute({}), /missing argument/)
+  })
+
+  console.log('# llm route resolution')
+  const emptyCtx = { get: () => undefined } as unknown as Context
+  test('first configured provider wins', () => {
+    const route = resolveLlmRoute(emptyCtx, [
+      { provider: '', model: 'a' },
+      { provider: 'p2', model: 'm2' },
+    ])
+    assert.deepEqual(route, { provider: 'p2', model: 'm2' })
+  })
+  test('falls back to agent-default-model when all providers empty', () => {
+    const fallbackCtx = {
+      get: (name: string) => (name === 'agentDefaultModel'
+        ? { currentSelection: () => ({ provider: 'deepseek-official', model: 'deepseek-v4-pro' }) }
+        : undefined),
+    } as unknown as Context
+    const route = resolveLlmRoute(fallbackCtx, [{ provider: '', model: '' }])
+    assert.deepEqual(route, { provider: 'deepseek-official', model: 'deepseek-v4-pro' })
+  })
+  test('fails loud when neither config nor default model exists', () => {
+    assert.throws(
+      () => resolveLlmRoute(emptyCtx, [{ provider: '', model: '' }]),
+      /no LLM route/,
+    )
   })
 
   await Promise.all(pending)

@@ -24,6 +24,39 @@ export interface ChatReply {
   finish: string
 }
 
+/** Resolved provider/model route for one evolution role. */
+export interface LlmRoute {
+  provider: string
+  model: string
+}
+
+/**
+ * Resolve the provider/model route for an evolution role from the plugin
+ * config's fallback chains. When every configured provider is empty, fall
+ * back to the harness's `agent-default-model` selection; when neither is
+ * available, fail loud with an actionable message instead of letting an
+ * empty provider reach `ctx.llm.stream` (which surfaces later as an opaque
+ * `llm call finished with error`).
+ */
+export function resolveLlmRoute(
+  ctx: Context,
+  picks: ReadonlyArray<{ provider: string; model: string }>,
+): LlmRoute {
+  for (const pick of picks) {
+    if (pick.provider) return { provider: pick.provider, model: pick.model }
+  }
+  const fallback = (ctx.get('agentDefaultModel') as
+    | { currentSelection(): { provider: string; model: string } }
+    | undefined)?.currentSelection()
+  if (fallback && fallback.provider && fallback.model) {
+    return { provider: fallback.provider, model: fallback.model }
+  }
+  throw new Error(
+    'dsh-self-evolve: no LLM route — set proposer/judge/probeProvider+Model in the plugin config '
+    + '(e.g. provider "deepseek-official", model "deepseek-v4-pro"), or configure agent-default-model',
+  )
+}
+
 export class LlmClient {
   constructor(private readonly ctx: Context) {}
 
@@ -32,6 +65,7 @@ export class LlmClient {
     const text: string[] = []
     let usage: { input?: number; output?: number } = {}
     let finish = 'unknown'
+    let failureDetail = ''
     for await (const chunk of this.ctx.llm.stream({
       provider: req.provider,
       model: req.model,
@@ -53,10 +87,13 @@ export class LlmClient {
         usage = { input: chunk.usage.inputTokens, output: chunk.usage.outputTokens }
       } else if (chunk.type === 'finish') {
         finish = chunk.reason.kind
+        if (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted') {
+          failureDetail = ` (${chunk.reason.failure.code}: ${chunk.reason.failure.message})`
+        }
       }
     }
     if (finish === 'error' || finish === 'aborted') {
-      throw new Error(`llm call finished with ${finish}`)
+      throw new Error(`llm call finished with ${finish}${failureDetail}`)
     }
     return { text: text.join(''), inputTokens: usage.input, outputTokens: usage.output, finish }
   }

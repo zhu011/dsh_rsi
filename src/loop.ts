@@ -1,7 +1,8 @@
 import { join } from 'node:path'
+import type { Context } from '@deepseek-ai/cordis'
 import type { AssetKind, Config } from './config'
 import type { KindRegistry } from './kinds'
-import type { LlmClient } from './llm-client'
+import { resolveLlmRoute, type LlmClient } from './llm-client'
 import type { ProbeCase, Receipt, Store } from './store'
 import { hashText, newEpochId } from './store'
 import { assetKey } from './surface'
@@ -48,6 +49,7 @@ export interface EpochResult {
 }
 
 export interface LoopDeps {
+  ctx: Context
   store: Store
   config: Config
   absorber: Absorber
@@ -103,7 +105,12 @@ export class EvolutionLoop {
     const targets = await this.resolveTargets(request)
     result.targets = targets
     if (!targets.length) {
-      this.note(notes, 'no evolvable assets matched the request')
+      const scanDir = config.skillDirs[0] || join(config.managedDir || store.path('assets'), 'skills')
+      this.note(
+        notes,
+        `no evolvable ${request.targets?.length ? 'assets' : 'skills'} matched — discovery is by directory name under ${scanDir} `
+        + '(each skill dir needs a SKILL.md whose frontmatter name equals the directory name); check skillDirs config',
+      )
       return result
     }
 
@@ -131,11 +138,29 @@ export class EvolutionLoop {
     const judgeTemplate = (await this.promptText('evolve:judge')) || DEFAULT_JUDGE_PROMPT
     const composeTemplate = (await this.promptText('evolve:compose')) || DEFAULT_COMPOSE_PROMPT
     const reflectTemplate = (await this.promptText('evolve:reflect')) || DEFAULT_REFLECT_PROMPT
+    // Role routes: config fallback chains first, then the harness's
+    // agent-default-model, then a loud actionable failure — instead of an
+    // empty provider reaching ctx.llm.stream and surfacing later as an
+    // opaque "llm call finished with error".
+    const proposeRoute = resolveLlmRoute(this.deps.ctx, [
+      { provider: config.proposerProvider, model: config.proposerModel },
+      { provider: config.probeProvider, model: config.probeModel },
+    ])
+    const probeRoute = resolveLlmRoute(this.deps.ctx, [
+      { provider: config.probeProvider, model: config.probeModel },
+      { provider: config.proposerProvider, model: config.proposerModel },
+    ])
+    const judgeRoute = resolveLlmRoute(this.deps.ctx, [
+      { provider: config.judgeProvider, model: config.judgeModel },
+      { provider: config.proposerProvider, model: config.proposerModel },
+      { provider: config.probeProvider, model: config.probeModel },
+    ])
+
     const proposer = new Proposer(
       this.deps.llm.propose,
       store,
-      config.proposerProvider || config.probeProvider,
-      config.proposerModel || config.probeModel,
+      proposeRoute.provider,
+      proposeRoute.model,
       proposeTemplate,
     )
 
@@ -272,7 +297,7 @@ export class EvolutionLoop {
           store,
           epoch,
           candidate.id,
-          { provider: config.probeProvider || config.proposerProvider, model: config.probeModel || config.proposerModel },
+          { provider: probeRoute.provider, model: probeRoute.model },
           dry,
           baseCache,
         )
@@ -286,8 +311,8 @@ export class EvolutionLoop {
           store,
           epoch,
           candidate.id,
-          config.judgeProvider || config.proposerProvider || config.probeProvider,
-          config.judgeModel || config.proposerModel || config.probeModel,
+          judgeRoute.provider,
+          judgeRoute.model,
           judgeTemplate,
           dry,
         )
@@ -354,8 +379,8 @@ export class EvolutionLoop {
           this.deps.llm.judge,
           store,
           epoch,
-          config.judgeProvider || config.proposerProvider || config.probeProvider,
-          config.judgeModel || config.proposerModel || config.probeModel,
+          judgeRoute.provider,
+          judgeRoute.model,
           composeTemplate,
           dry,
           composePromptRel,
@@ -427,8 +452,8 @@ export class EvolutionLoop {
           this.deps.llm.judge,
           store,
           epoch,
-          config.judgeProvider || config.proposerProvider || config.probeProvider,
-          config.judgeModel || config.proposerModel || config.probeModel,
+          judgeRoute.provider,
+          judgeRoute.model,
           reflectTemplate,
           dry,
           config.libraryMaxEntries,

@@ -3,7 +3,7 @@
 ## 前置条件
 
 - 一台装了 **DeepSeek Harness (DSH)** 的机器（CLI `dsh` 可用；0.1.0-rc.6 与 0.2.x 均支持）
-- 一个可用的大模型路由（提案/判定/探针三角色默认走 `deepseek`/`deepseek-chat`，可在配置里改）
+- 一个可用的大模型路由。三角色的 provider/model 在配置里显式指定（如 `deepseek-official`/`deepseek-v4-pro`）；不设则回退宿主的 `agent-default-model`，两者皆无时 epoch 会直接报错
 
 ## 方式一：tarball 安装（推荐，发布物）
 
@@ -54,7 +54,14 @@ Web UI：设置区出现 **Self Evolution** 面板（版本时间线 / 回执链
 - id: self-evolve
   config:
     assets: [skill, tool, agent, prompt]          # 启用的进化种类
-    skillDirs: ['~/.dsh/skills']                  # 技能目录（不设则用 managedDir/skills）
+    skillDirs: ['~/.dsh/skills']                  # 技能目录（不设则用 managedDir/skills）；发现按目录名匹配
+    # 提案/判定/探针三角色的模型路由（必配项：全空会回退 agent-default-model，皆无则 epoch 报错）
+    proposerProvider: deepseek-official
+    proposerModel: deepseek-v4-pro
+    judgeProvider: deepseek-official
+    judgeModel: deepseek-v4-pro
+    probeProvider: deepseek-official
+    probeModel: deepseek-v4-pro
     autoEvolve:
       enabled: true
       errorThreshold: 3
@@ -66,12 +73,14 @@ Web UI：设置区出现 **Self Evolution** 面板（版本时间线 / 回执链
         provider: spawn
 ```
 
+改完 `cordis.patch.yml` 会被运行中的 DSH **热重载**（profile 用户 patch 层，无需重启；重启前用旧配置的 epoch 可能仍在跑）。
+
 进阶：文件类对象与预设文件见 README「自定义进化对象」章节。
 
 ## 快速上手（5 分钟）
 
 ```sh
-cp -r examples/skill-doc-review ~/.dsh/skills/
+cp -r examples/doc-review ~/.dsh/skills/          # 目录名 = 技能名（发现按目录名）
 cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/
 ```
 
@@ -80,6 +89,15 @@ cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/
 > 用 evolve_epoch 对 doc-review skill 跑一轮进化，goal：让审查更严格地发现数字矛盾与章节缺失
 
 跑完在 Self Evolution 面板查看 v2 版本、回执链与 diff；`evolve_rollback` 可随时回滚到快照。
+
+## 排障
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| epoch 返回 `no evolvable assets matched` | 发现按**目录名**扫描 `skillDirs[0]`（每个技能目录需含 SKILL.md 且 frontmatter `name` = 目录名） | 把 `skillDirs` 指向真实技能根（如 `~/.dsh/skills`），并核对目录名 |
+| 回执 `llm call finished with error (CODE: 详情)` | 模型路由不存在（`NO_ADAPTER`）或 API 层失败 | 检查三角色 provider/model 是否与本机注册的路由一致（`~/.dsh/settings.yaml` 的 `agent-default-model` 是权威值），或检查 API 额度/参数 |
+| probe 报 `session "…" already exists` | 探针子会话 id 与持久化会话冲突（旧版本 bug） | 升级到带唯一 `childId` 的版本 |
+| 改配置不生效 | 插件配置在 profile 的 `cordis.patch.yml`，按 entry `id: self-evolve` 覆盖；整块替换而非合并 | 确认 patch 的 `id` 与插件 entry id 一致（`self-evolve`），并等热重载或重启 |
 
 ## 卸载
 
