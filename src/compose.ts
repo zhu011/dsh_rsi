@@ -68,11 +68,13 @@ Compose ONE final asset. All of these are valid:
 - ADOPT ONE WHOLESALE if a single candidate is simply the best state.
 - KEEP_BASE — emit the base file unchanged if no edit is defensible.
 
-You may emit between 1 and {{maxEdits}} <edit> blocks. An edit replaces the whole file — emit the COMPLETE new content, not a diff. The file paths you may use:
-- skill: {{name}}/SKILL.md
-- tool: {{name}}.json
-- agent: {{name}}/agent.json
-- prompt: {{promptRel}}
+You may emit between 1 and {{maxEdits}} <edit> blocks. Each edit replaces the whole file — emit the COMPLETE new content, not a diff.
+
+The \`file\` attribute is a bare relative path with NO kind prefix and NO colon. For this asset it must be exactly:
+
+{{promptRel}}
+
+Write the file attribute as exactly that value — never "{{kind}}: {{promptRel}}", never with any prefix, colon, quotes, or spaces.
 
 Do not quote the probe cases into the asset — write reusable mechanism.
 

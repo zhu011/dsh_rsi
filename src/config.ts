@@ -114,6 +114,14 @@ export interface Config {
   probeProvider: string
   probeModel: string
   /**
+   * Optional reasoning effort for every evolution LLM call (proposer, judge,
+   * probe, compose, reflect): `off` | `low` | `high` | `max`, depending on
+   * the route. Empty = leave the route's default. Set `off` when the route
+   * defaults to a high effort and replies come back empty inside the fixed
+   * maxTokens budgets (the thinking budget otherwise consumes the reply).
+   */
+  reasoningEffort: string
+  /**
    * RRSI-style regularization: max number of asset files one proposal may
    * edit, and max parallel candidates per epoch.
    */
@@ -161,6 +169,7 @@ export const Config: Schema<Config> = Schema.object({
   judgeModel: Schema.string().default(''),
   probeProvider: Schema.string().default(''),
   probeModel: Schema.string().default(''),
+  reasoningEffort: Schema.string().default(''),
   maxEditsPerProposal: Schema.number().default(6),
   maxCandidates: Schema.number().default(2),
   minEditChars: Schema.number().default(20),

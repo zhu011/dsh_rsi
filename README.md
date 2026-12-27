@@ -137,6 +137,7 @@ config:
 | `presetFiles` | `[]` | 用户预设文件进化对象（见上节） |
 | `presetRowAllowlist` | `['@deepseek-ai/dsh-persona']` | 模式/preset 行的包名白名单 |
 | `proposer/judge/probeProvider+Model` | `''` → `agent-default-model` → epoch 报错 | 提案/判定/探针三角色的模型路由。全空时回退宿主 `agent-default-model`（如 `deepseek-official`/`deepseek-v4-pro`）；两者皆无则 epoch 直接报可行动的错（不会等到 LLM 调用失败） |
+| `reasoningEffort` | `''`（用路由默认） | 所有进化 LLM 调用（提案/判定/探针/合成/反思）的 reasoning effort：`off`\|`low`\|`high`\|`max`。路由默认 effort 偏高时 thinking 会吃光固定 maxTokens 预算（探针空输出、判定器见 `no usable output`）——此时设 `off` |
 | `maxEditsPerProposal` | 6 | RRSI 编辑预算（无采纳连续退火，下限 1） |
 | `maxCandidates` | 2 | 每目标每维度候选数（INV + DOM） |
 | `minEditChars` | 20 | 修剪器下限 |

@@ -126,7 +126,7 @@ export class SelfEvolveService extends Service {
     this.config = config
     this.store = new Store(this.config.stateDir)
     this.registry = new KindRegistry(ctx, config, config.managedDir || this.store.path('assets'))
-    this.client = new LlmClient(ctx)
+    this.client = new LlmClient(ctx, config.reasoningEffort)
     this.absorber = new Absorber(this.store, this.config, this.registry)
     const onEvent = (evt: { type: string; detail: string }) => {
       if (evt.type === 'note') ctx.emit('self-evolve/note', evt.detail)
@@ -271,7 +271,10 @@ export class SelfEvolveService extends Service {
           model: route.model,
           system: `You are completing a task. Follow the asset instructions when present.\n\n${assetContent.slice(0, 16_000)}`,
           messages: [{ role: 'user', text: task }],
-          maxTokens: 4096,
+          // 8192 (was 4096): a reasoning-heavy route default spends the reply
+          // budget thinking and returns an empty text at 4096; setting
+          // config.reasoningEffort (e.g. 'off') also removes the pressure.
+          maxTokens: 8192,
           signal,
         })
         return reply.text

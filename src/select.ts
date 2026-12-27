@@ -85,7 +85,7 @@ export async function runJudge(
       model,
       system: 'You are an independent, adversarial evaluator. Follow the reply format exactly.',
       messages: [{ role: 'user', text: mission }],
-      maxTokens: 4096,
+      maxTokens: 8192,
     })
     const parsed = parseVerdict(reply.text)
     if (typeof parsed === 'string') {

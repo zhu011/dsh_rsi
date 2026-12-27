@@ -76,11 +76,15 @@ One asset: kind {{kind}}, name {{name}}. Its current content:
 {{current}}
 \`\`\`
 
-You may emit between 1 and {{maxEdits}} <edit> blocks. An edit replaces the whole file — emit the COMPLETE new content, not a diff. The file paths you may use:
-- skill: {{name}}/SKILL.md
-- tool: {{name}}.json
-- agent: {{name}}/agent.json
-- prompt: {{name}}.md
+You may emit between 1 and {{maxEdits}} <edit> blocks. Each edit replaces the whole file — emit the COMPLETE new content, not a diff.
+
+The \`file\` attribute is a bare relative path with NO kind prefix and NO colon. The exact allowed values, by kind:
+- skill  -> {{name}}/SKILL.md
+- tool   -> {{name}}.json
+- agent  -> {{name}}/agent.json
+- prompt -> {{name}}.md
+
+You are editing kind "{{kind}}", so the file attribute must be the value shown on that kind's line only. For a skill, write the file attribute as exactly {{name}}/SKILL.md — never "skill: {{name}}/SKILL.md", never "skill/{{name}}/SKILL.md", and never with any extra prefix, colon, quotes, or spaces.
 
 # THE EVIDENCE
 

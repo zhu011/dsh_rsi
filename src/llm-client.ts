@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { ReasoningEffortId, RequestMessage, StreamChunk } from '@deepseek-ai/dsh-llm'
 
 /**
  * Minimal chat wrapper over `ctx.llm.stream`: assembles text blocks and
@@ -58,7 +58,17 @@ export function resolveLlmRoute(
 }
 
 export class LlmClient {
-  constructor(private readonly ctx: Context) {}
+  /**
+   * @param reasoningEffort - optional per-request reasoning effort for every
+   * evolution call (e.g. 'off' | 'low' | 'high' | 'max'). Empty = leave the
+   * route's own default in place. Setting it explicitly avoids a reasoning-
+   * heavy route default starving the reply inside a tight maxTokens budget
+   * (the symptom is an empty text with a `max-tokens` finish).
+   */
+  constructor(
+    private readonly ctx: Context,
+    private readonly reasoningEffort = '',
+  ) {}
 
   async chat(req: ChatRequest): Promise<ChatReply> {
     const chunks: StreamChunk[] = []
@@ -69,6 +79,9 @@ export class LlmClient {
     for await (const chunk of this.ctx.llm.stream({
       provider: req.provider,
       model: req.model,
+      ...(this.reasoningEffort
+        ? { reasoningEffort: this.reasoningEffort as ReasoningEffortId }
+        : {}),
       ...(req.system !== undefined ? { system: req.system } : {}),
       messages: req.messages.map(
         (m) =>

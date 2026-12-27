@@ -62,6 +62,7 @@ Web UI：设置区出现 **Self Evolution** 面板（版本时间线 / 回执链
     judgeModel: deepseek-v4-pro
     probeProvider: deepseek-official
     probeModel: deepseek-v4-pro
+    reasoningEffort: ''                           # 可选：off|low|high|max；空=用路由默认。路由默认 effort 偏高时探针可能空输出，设 off
     autoEvolve:
       enabled: true
       errorThreshold: 3
@@ -74,6 +75,8 @@ Web UI：设置区出现 **Self Evolution** 面板（版本时间线 / 回执链
 ```
 
 改完 `cordis.patch.yml` 会被运行中的 DSH **热重载**（profile 用户 patch 层，无需重启；重启前用旧配置的 epoch 可能仍在跑）。
+
+阶段提示词（`evolve:propose` / `evolve:judge` / `evolve:compose` / `evolve:reflect`）是可覆盖资产：在 `~/.dsh/self-evolve/assets/` 下放 `evolve_propose.md` 等文件即取代内置默认模板（注意：手动覆盖不进入版本台账）。
 
 进阶：文件类对象与预设文件见 README「自定义进化对象」章节。
 
@@ -96,7 +99,9 @@ cp examples/probe-doc-review.json ~/.dsh/self-evolve/probes/
 |---|---|---|
 | epoch 返回 `no evolvable assets matched` | 发现按**目录名**扫描 `skillDirs[0]`（每个技能目录需含 SKILL.md 且 frontmatter `name` = 目录名） | 把 `skillDirs` 指向真实技能根（如 `~/.dsh/skills`），并核对目录名 |
 | 回执 `llm call finished with error (CODE: 详情)` | 模型路由不存在（`NO_ADAPTER`）或 API 层失败 | 检查三角色 provider/model 是否与本机注册的路由一致（`~/.dsh/settings.yaml` 的 `agent-default-model` 是权威值），或检查 API 额度/参数 |
-| probe 报 `session "…" already exists` | 探针子会话 id 与持久化会话冲突（旧版本 bug） | 升级到带唯一 `childId` 的版本 |
+| probe 报 `session "…" already exists` | 探针会话 id 与持久化会话冲突（旧版本 bug） | 升级到探针会话使用唯一 id 的版本；升级前可临时 `probe.agentLoop.enabled: false` 走行为探针回退 |
+| 探针输出为空 / 判定器说 `no usable output` | 路由默认 reasoningEffort 偏高（如 high），thinking 吃光 maxTokens 预算 | 设 `reasoningEffort: off`（插件配置）或 `llm-deepseek.reasoningEffort: off`（全局）；新版本探针 maxTokens 已放宽到 8192 |
+| 提案被 guardrail 拒：`must edit "doc-review/SKILL.md"; got skill: doc-review/SKILL.md` | 默认提示词旧的 `- skill: <path>` 列表有歧义（模型把 `skill:` 当路径前缀） | 升级到修正提示词的版本，或在 `assets/evolve_propose.md` 显式写明 `file` 属性是不带前缀的裸路径 |
 | 改配置不生效 | 插件配置在 profile 的 `cordis.patch.yml`，按 entry `id: self-evolve` 覆盖；整块替换而非合并 | 确认 patch 的 `id` 与插件 entry id 一致（`self-evolve`），并等热重载或重启 |
 
 ## 卸载

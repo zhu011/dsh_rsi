@@ -14,7 +14,8 @@ import {
   validateSkillMarkdown,
   validateToolJson,
 } from '../src/surface'
-import { parseProposal } from '../src/propose'
+import { DEFAULT_PROPOSE_PROMPT, parseProposal } from '../src/propose'
+import { DEFAULT_COMPOSE_PROMPT } from '../src/compose'
 import { resolveLlmRoute } from '../src/llm-client'
 import { parseVerdict } from '../src/select'
 import { Store } from '../src/store'
@@ -542,6 +543,17 @@ async function main(): Promise<void> {
       () => resolveLlmRoute(emptyCtx, [{ provider: '', model: '' }]),
       /no LLM route/,
     )
+  })
+
+  console.log('# default prompt file-path wording')
+  test('propose prompt lists bare paths, not "skill: <path>"', () => {
+    assert.ok(!DEFAULT_PROPOSE_PROMPT.includes('- skill: {{name}}/SKILL.md'))
+    assert.match(DEFAULT_PROPOSE_PROMPT, /skill\s+-> \{\{name\}\}\/SKILL\.md/)
+    assert.match(DEFAULT_PROPOSE_PROMPT, /never "skill: \{\{name\}\}\/SKILL\.md"/)
+  })
+  test('compose prompt requires exactly {{promptRel}} as the file attribute', () => {
+    assert.ok(!DEFAULT_COMPOSE_PROMPT.includes('- skill: {{name}}/SKILL.md'))
+    assert.match(DEFAULT_COMPOSE_PROMPT, /\{\{promptRel\}\}/)
   })
 
   await Promise.all(pending)
